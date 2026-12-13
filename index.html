@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>賞鳥熱點地圖 🦉｜台灣賞鳥地點與鳥種清單</title>
+<meta name="description" content="台灣賞鳥熱點地圖：20 個賞鳥地點、30 種目標鳥種、季節與地區篩選、我的鳥種清單與每日一鳥。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f2f7f0;--card:#fff;--ink:#17301f;--muted:#5c7263;--line:#d8e6d5;--green:#1d7a4f;--green2:#0f5132;--sky:#dff1ea;--amber:#f2b544;--amber2:#fff4d6;--red:#c0392b;--radius:18px;--shadow:0 6px 22px rgba(23,48,31,.10)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#dff1ea 0,#f2f7f0 340px);color:var(--ink);line-height:1.55}
+a{color:var(--green2)}button,input,select{font:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px 40px}
+header{padding:34px 0 14px;text-align:center}
+.logo{font-size:52px;line-height:1}
+h1{margin:8px 0 4px;font-size:clamp(28px,6vw,44px);letter-spacing:.02em}
+.sub{color:var(--muted);margin:0 auto;max-width:620px}
+.stats{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;box-shadow:var(--shadow)}
+.stat b{color:var(--green2)}
+section{margin-top:26px}
+h2{font-size:22px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.daily{display:flex;gap:16px;align-items:center;background:linear-gradient(120deg,#0f5132,#1d7a4f 60%,#2a9d8f);color:#fff;border:none}
+.daily .big{font-size:64px;line-height:1;background:rgba(255,255,255,.16);border-radius:20px;padding:14px}
+.daily h2{margin:0 0 2px;color:#ffe9a8;font-size:15px;letter-spacing:.18em}
+.daily .name{font-size:30px;font-weight:800;line-height:1.2}
+.daily p{margin:4px 0 0;opacity:.94}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font-size:12px;border-radius:999px;padding:2px 10px;background:var(--sky);color:var(--green2);border:1px solid var(--line)}
+.daily .tag{background:rgba(255,255,255,.18);color:#fff;border-color:transparent}
+.tag.amber{background:var(--amber2);color:#8a5a00}
+.tag.rare{background:#fde8e8;color:var(--red)}
+.controls{display:grid;gap:10px}
+.controls label{font-size:13px;font-weight:700;color:var(--muted);display:block;margin-bottom:4px}
+.controls input,.controls select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+@media(min-width:720px){.controls{grid-template-columns:2fr 1fr 1fr}}
+#map{height:380px;border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow);background:linear-gradient(160deg,#cfe8d8,#eaf5ec);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:20px;z-index:0}
+.leaflet-container{font:inherit}
+.pin{background:#fff;border:2px solid var(--green);border-radius:50%;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.count{color:var(--muted);font-size:14px;margin:10px 2px}
+.grid{display:grid;gap:12px}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:980px){.grid.species{grid-template-columns:1fr 1fr 1fr}}
+.hotspot{text-align:left;cursor:pointer;width:100%}
+.hotspot:hover,.hotspot:focus-visible{border-color:var(--green);outline:2px solid rgba(29,122,79,.35)}
+.hotspot.selected{border-color:var(--green);outline:3px solid rgba(29,122,79,.45)}
+.hotspot h3,.sp h3{margin:0 0 2px;font-size:18px}
+.meta{color:var(--muted);font-size:13px}
+.hotspot p,.sp p{margin:6px 0 0;font-size:14px}
+#detail{border-left:6px solid var(--amber)}
+#detail h3{margin:0;font-size:24px}
+.chip{border:1px solid var(--green);background:#eef8f1;color:var(--green2);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:14px}
+.chip:hover{background:var(--green);color:#fff}
+.empty{text-align:center;color:var(--muted);padding:28px 12px}
+.progresswrap{background:#e3efe0;border-radius:999px;height:16px;overflow:hidden;margin:8px 0 4px}
+#progressBar{height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--amber));border-radius:999px;transition:width .35s}
+.seg{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg button,.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--green);color:#fff;border-color:var(--green);font-weight:700}
+.btn.danger{color:var(--red);border-color:#f0c9c4;margin-left:auto}
+.sp{position:relative;transition:outline .2s}
+.sp .emoji{font-size:40px;line-height:1}
+.sp.collected{border-color:var(--amber);background:linear-gradient(180deg,#fffdf4,#fff)}
+.sp.highlight{outline:4px solid var(--amber)}
+.collect{margin-top:12px;width:100%;border:1px solid var(--green);background:#fff;color:var(--green2);border-radius:12px;padding:9px;cursor:pointer;font-weight:700}
+.collect[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:#4a3200}
+footer{margin-top:36px;background:#123524;color:#d9ecdd;border-radius:var(--radius);padding:22px;font-size:14px}
+footer h2{color:#ffe9a8;font-size:18px}
+footer ul{margin:8px 0;padding-left:20px}
+footer .small{opacity:.8;font-size:13px}
+@media(max-width:480px){.daily{flex-direction:column;text-align:center}.daily .tags{justify-content:center}#map{height:300px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo" aria-hidden="true">🦉</div>
+  <h1>賞鳥熱點地圖</h1>
+  <p class="sub">從關渡濕地到大雪山林道，整理台灣 20 個賞鳥熱點與 30 種目標鳥種。選季節、選地區，帶著望遠鏡出發——也別忘了把見過的鳥收進你的清單。</p>
+  <div class="stats">
+    <span class="stat">📍 熱點 <b id="statHotspots">20</b> 處</span>
+    <span class="stat">🐦 鳥種 <b id="statSpecies">30</b> 種</span>
+    <span class="stat">✅ 已收集 <b id="statCollected">0</b> 種</span>
+  </div>
+</header>
+
+<section aria-label="每日一鳥">
+  <div class="card daily" id="dailyCard"></div>
+</section>
+
+<section aria-label="賞鳥熱點">
+  <h2>📍 賞鳥熱點</h2>
+  <div class="card controls" role="search">
+    <div><label for="searchInput">搜尋熱點、棲地或鳥種</label>
+      <input id="searchInput" type="search" placeholder="例如：黑面琵鷺、濕地、阿里山…" autocomplete="off"></div>
+    <div><label for="seasonFilter">最佳季節</label>
+      <select id="seasonFilter">
+        <option value="全部">全部季節</option><option>春過境</option><option>夏候鳥</option>
+        <option>秋過境</option><option>冬候鳥</option><option>留鳥</option><option>全年</option>
+      </select></div>
+    <div><label for="regionFilter">地區</label>
+      <select id="regionFilter">
+        <option value="全部">全部地區</option><option>北</option><option>中</option>
+        <option>南</option><option>東</option><option>離島</option>
+      </select></div>
+  </div>
+  <p class="count" id="hotspotCount" aria-live="polite"></p>
+  <div id="map" role="application" aria-label="賞鳥熱點地圖">🗺️ 地圖載入中…若地圖無法載入，下方清單仍可正常使用。</div>
+  <div class="grid" id="hotspotList" style="margin-top:14px"></div>
+  <div class="card" id="detail" style="margin-top:14px" aria-live="polite">
+    <p class="meta">👆 點選上方地圖標記或任一熱點卡片，這裡會顯示棲地、目標鳥種與交通提示。</p>
+  </div>
+</section>
+
+<section aria-label="鳥種圖鑑與我的清單">
+  <h2>🐦 鳥種圖鑑・我的鳥種清單</h2>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+      <b>收集進度</b><span id="progressText">0 / 30</span>
+    </div>
+    <div class="progresswrap"><div id="progressBar"></div></div>
+    <p class="meta" id="progressHint">見過哪一種，就在鳥卡上按下「加入清單」。進度會存在這台裝置的瀏覽器裡。</p>
+    <div class="seg" role="group" aria-label="清單篩選" style="margin-top:10px">
+      <button type="button" data-collect-filter="all" aria-pressed="true">全部</button>
+      <button type="button" data-collect-filter="collected" aria-pressed="false">只看已收集</button>
+      <button type="button" data-collect-filter="uncollected" aria-pressed="false">只看未收集</button>
+      <button type="button" class="btn danger" id="resetBtn">🗑️ 重置清單</button>
+    </div>
+  </div>
+  <p class="count" id="speciesCount" aria-live="polite"></p>
+  <div class="grid species" id="speciesGrid"></div>
+</section>
+
+<footer>
+  <h2>⚠️ 免責聲明與野鳥觀察禮儀</h2>
+  <ul>
+    <li><b>保持距離</b>：用望遠鏡與長鏡頭觀察，不要為了拍照逼近鳥類。</li>
+    <li><b>不干擾</b>：不追趕、不驚飛鳥群；發現巢位請悄悄離開，不要公開精確位置。</li>
+    <li><b>不餵食</b>：餵食會改變野鳥覓食行為，也可能傳播疾病。</li>
+    <li><b>不播放鳥音引誘</b>：播放錄音會讓鳥誤以為有入侵者、耗費體力，尤其繁殖季更應避免。</li>
+    <li><b>繁殖季更謹慎</b>：春夏育雛期間，親鳥對干擾特別敏感，請縮短停留、降低音量。</li>
+  </ul>
+  <p>本站資料為整理資訊（座標為約略位置、季節與鳥種為一般經驗整理），實際鳥況受天氣、潮汐與遷徙時程影響，請以現場狀況與 <a href="https://ebird.org/taiwan/home" target="_blank" rel="noopener" style="color:#ffe9a8">eBird</a> 等平台的即時紀錄為準。進入保護區、濕地與山區步道請遵守當地規定並注意自身安全。</p>
+  <p class="small">地圖圖磚 © OpenStreetMap contributors（Leaflet）。本站不蒐集個人資料；鳥種清單僅存於你的瀏覽器 localStorage。</p>
+</footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function(){
+"use strict";
+var HOTSPOTS=[
+{id:"guandu",name:"關渡自然公園",lat:25.12,lng:121.47,region:"北",seasons:["秋過境","冬候鳥","全年"],habitat:"河口濕地、草澤",species:["蒼鷺","小白鷺","夜鷺","翠鳥","紅尾伯勞"],tip:"捷運關渡站轉公車或步行約 15 分鐘；退潮時泥灘地鳥況最佳。",desc:"淡水河與基隆河交會的都會濕地，是台北最方便的賞鳥入門地。"},
+{id:"yangmingshan",name:"陽明山",lat:25.16,lng:121.55,region:"北",seasons:["春過境","夏候鳥","留鳥","全年"],habitat:"次生林、草原、溪流",species:["台灣藍鵲","五色鳥","白耳畫眉","大冠鷲","綠繡眼"],tip:"公車至陽明山總站後步行步道；清晨林鳥最活躍，留意午後起霧。",desc:"都會近郊的森林鳥天堂，台灣藍鵲與五色鳥常在步道邊出現。"},
+{id:"xiangshan",name:"新竹香山濕地",lat:24.77,lng:120.91,region:"北",seasons:["春過境","秋過境","冬候鳥"],habitat:"潮間帶泥灘、沙洲",species:["高蹺鴴","反嘴鴴","蒼鷺","小白鷺","黑鳶"],tip:"先查潮汐表，漲潮前後水鳥會被推近岸邊；賞蟹步道請勿下灘干擾。",desc:"北台灣重要的水鳥棲地，泥灘上鴴鷸成群。"},
+{id:"gaomei",name:"高美濕地",lat:24.31,lng:120.55,region:"中",seasons:["春過境","秋過境","冬候鳥"],habitat:"河口泥灘、雲林莞草",species:["高蹺鴴","小白鷺","蒼鷺","紅尾伯勞"],tip:"木棧道開放時間有限且風大，帶件防風外套；夕陽時段人潮多。",desc:"以夕陽聞名，但退潮泥灘的水鳥同樣精彩。"},
+{id:"baguashan",name:"八卦山",lat:24.08,lng:120.55,region:"中",seasons:["春過境","秋過境"],habitat:"低海拔丘陵、相思樹林",species:["灰面鵟鷹","大冠鷲","黑鳶","紅尾伯勞"],tip:"三月灰面鵟鷹北返過境是年度盛事，賞鷹平台上午熱氣流起後最佳。",desc:"台灣猛禽遷徙的經典觀測點，「南路鷹」傳說的舞台。"},
+{id:"dasyueshan",name:"大雪山",lat:24.25,lng:121.02,region:"中",seasons:["留鳥","全年","夏候鳥"],habitat:"中高海拔針闊葉混合林",species:["藍腹鷴","帝雉","黃山雀","冠羽畫眉","白耳畫眉"],tip:"林道沿線定點等待，車速放慢；清晨與傍晚是雉雞出沒時段。",desc:"台灣中海拔林鳥聖地，藍腹鷴與帝雉的家。"},
+{id:"xitou",name:"溪頭",lat:23.67,lng:120.79,region:"中",seasons:["留鳥","全年"],habitat:"柳杉林、竹林、溪流",species:["冠羽畫眉","白耳畫眉","黃山雀","台灣藍鵲","五色鳥"],tip:"園區步道平緩好走，清晨開園時段鳥況最好、遊客最少。",desc:"林相整齊的森林遊樂區，適合新手練習辨識林鳥。"},
+{id:"alishan",name:"阿里山",lat:23.51,lng:120.80,region:"中",seasons:["留鳥","全年","夏候鳥"],habitat:"檜木林、雲霧帶森林",species:["冠羽畫眉","黃山雀","白耳畫眉","帝雉"],tip:"日出後沿神木步道慢行；山區午後常起霧，保暖衣物不可少。",desc:"雲霧繚繞的高山森林，高海拔鳥種齊聚。"},
+{id:"tataka",name:"塔塔加",lat:23.49,lng:120.89,region:"中",seasons:["留鳥","全年"],habitat:"高海拔草原、鐵杉林緣",species:["帝雉","黃山雀","冠羽畫眉","白耳畫眉"],tip:"玉山國家公園入口一帶，帝雉常在步道邊覓食；注意高山症與保暖。",desc:"台灣高海拔賞鳥代表地，帝雉出沒機率高。"},
+{id:"aogu",name:"鰲鼓濕地",lat:23.52,lng:120.14,region:"南",seasons:["冬候鳥","秋過境","春過境"],habitat:"潟湖、魚塭、紅樹林",species:["黑面琵鷺","反嘴鴴","高蹺鴴","蒼鷺","黑鳶"],tip:"園區範圍大，騎單車或開車沿堤防定點掃描；冬季候鳥數量驚人。",desc:"嘉義沿海的候鳥重鎮，冬季水鳥成千上萬。"},
+{id:"budai",name:"布袋鹽田",lat:23.38,lng:120.16,region:"南",seasons:["冬候鳥","春過境","秋過境"],habitat:"廢棄鹽田、淺水池",species:["反嘴鴴","高蹺鴴","黑面琵鷺","小白鷺"],tip:"鹽田水位淺，是鴴鷸與反嘴鴴的最愛；沿產業道路慢行觀察。",desc:"鹽田濕地孕育豐富水鳥，反嘴鴴群飛是名場面。"},
+{id:"zengwen",name:"曾文溪口（黑面琵鷺）",lat:23.08,lng:120.09,region:"南",seasons:["冬候鳥"],habitat:"河口沙洲、魚塭、紅樹林",species:["黑面琵鷺","反嘴鴴","高蹺鴴","蒼鷺"],tip:"黑面琵鷺保育中心有賞鳥亭與望遠鏡；10 月至隔年 4 月為主季。",desc:"全球黑面琵鷺最重要的度冬地之一。"},
+{id:"taijiang",name:"台江國家公園",lat:23.02,lng:120.13,region:"南",seasons:["冬候鳥","秋過境","全年"],habitat:"潟湖、鹽田、紅樹林",species:["黑面琵鷺","高蹺鴴","反嘴鴴","夜鷺","翠鳥"],tip:"四草與七股一帶據點多，先到遊客中心拿賞鳥地圖再出發。",desc:"台灣唯一的濕地型國家公園，候鳥與留鳥皆豐富。"},
+{id:"kenting",name:"墾丁（社頂／龍鑾潭）",lat:21.95,lng:120.80,region:"南",seasons:["秋過境","春過境","冬候鳥","夏候鳥"],habitat:"熱帶林、湖泊、草原",species:["灰面鵟鷹","紅尾伯勞","黃尾鴝","藍磯鶇","八色鳥"],tip:"十月灰面鵟鷹過境墾丁是盛事；龍鑾潭清晨看水鳥、社頂看林鳥。",desc:"台灣最南端的遷徙門戶，秋過境猛禽與候鳥匯聚。"},
+{id:"lanyang",name:"蘭陽溪口",lat:24.73,lng:121.82,region:"東",seasons:["春過境","秋過境","冬候鳥"],habitat:"河口沙洲、農田、魚塭",species:["高蹺鴴","反嘴鴴","蒼鷺","紅尾伯勞","黃尾鴝"],tip:"溪口沙洲請在堤防上觀察，不要走入沙洲驚擾休息的鳥群。",desc:"宜蘭重要的水鳥棲地，過境期常有驚喜。"},
+{id:"hualien",name:"花蓮溪口",lat:23.97,lng:121.63,region:"東",seasons:["秋過境","冬候鳥","春過境"],habitat:"河口濕地、礫石灘",species:["蒼鷺","小白鷺","高蹺鴴","黑鳶"],tip:"河口風強，備妥防風衣物；沿自行車道定點觀察最安全。",desc:"東部河口濕地，遷徙水鳥的中繼站。"},
+{id:"zhiben",name:"台東知本濕地",lat:22.69,lng:121.06,region:"東",seasons:["冬候鳥","秋過境","全年"],habitat:"草澤、淺水塘、農田",species:["彩鷸","水雉","夜鷺","翠鳥","紅尾伯勞"],tip:"濕地步道平緩，傍晚彩鷸與夜鷺活動頻繁；蚊蟲多請防蚊。",desc:"台東近郊的草澤濕地，彩鷸與水雉的家。"},
+{id:"kinmen",name:"金門（慈湖）",lat:24.44,lng:118.30,region:"離島",seasons:["冬候鳥","春過境","秋過境"],habitat:"湖泊、潮間帶、農田",species:["黑面琵鷺","反嘴鴴","高蹺鴴","蒼鷺","黑鳶"],tip:"慈湖與周邊潮間帶退潮時鳥況最佳；金門鳥種與台灣本島略有不同。",desc:"離島候鳥熱點，常有台灣本島少見的鳥種。"},
+{id:"matsu",name:"馬祖",lat:26.15,lng:119.95,region:"離島",seasons:["夏候鳥","春過境","秋過境"],habitat:"海島岩礁、燕鷗保護區",species:["黑嘴端鳳頭燕鷗","藍磯鶇","紅尾伯勞"],tip:"燕鷗季（5–9 月）可搭賞鷗船遠觀保護區，嚴禁登島干擾繁殖。",desc:"全球極危黑嘴端鳳頭燕鷗的繁殖地，神話之鳥的故鄉。"},
+{id:"penghu",name:"澎湖",lat:23.57,lng:119.58,region:"離島",seasons:["春過境","秋過境","夏候鳥"],habitat:"玄武岩海岸、菜宅、濕地",species:["藍磯鶇","紅尾伯勞","黃尾鴝","家燕"],tip:"過境期菜宅與防風林是找小鳥的寶地；夏季注意防曬與東北季風。",desc:"海島過境鳥的中繼站，春秋兩季常有迷鳥驚喜。"}
+];
+var SPECIES=[
+{id:"black-faced-spoonbill",name:"黑面琵鷺",emoji:"🦢",season:"冬候鳥",habitat:"河口、魚塭、鹽田",rarity:"稀有",tip:"全身雪白、臉黑、嘴呈湯匙狀，覓食時左右掃動長嘴。"},
+{id:"chinese-crested-tern",name:"黑嘴端鳳頭燕鷗",emoji:"🕊️",season:"夏候鳥",habitat:"海島岩礁、近海",rarity:"稀有",tip:"嘴黃色尖端帶黑、頭頂黑色羽冠；全球數量極少，馬祖繁殖。"},
+{id:"fairy-pitta",name:"八色鳥",emoji:"🦜",season:"夏候鳥",habitat:"低海拔闊葉林底層",rarity:"稀有",tip:"羽色集綠、藍、紅、黃等八色，腹部鮮紅；多在林下地面活動。"},
+{id:"swinhoe-pheasant",name:"藍腹鷴",emoji:"🦚",season:"留鳥",habitat:"中低海拔闊葉林",rarity:"特有種",tip:"雄鳥深藍金屬光澤、紅臉、白色長尾；雌鳥褐色斑駁。"},
+{id:"mikado-pheasant",name:"帝雉",emoji:"🦃",season:"留鳥",habitat:"高海拔針葉林、草原",rarity:"特有種",tip:"雄鳥深藍近黑、白斑尾羽、紅臉；台灣千元鈔主角。"},
+{id:"taiwan-blue-magpie",name:"台灣藍鵲",emoji:"🐦",season:"留鳥",habitat:"低海拔闊葉林、公園",rarity:"特有種",tip:"藍色身軀、黑頭紅嘴、長尾末端白色；常成群吵雜活動。"},
+{id:"taiwan-barbet",name:"五色鳥",emoji:"🦜",season:"留鳥",habitat:"低中海拔森林、公園",rarity:"特有種",tip:"綠身、頭部紅黃藍黑相間；叫聲如敲木魚「叩、叩、叩」。"},
+{id:"white-eared-sibia",name:"白耳畫眉",emoji:"🐤",season:"留鳥",habitat:"中高海拔森林",rarity:"特有種",tip:"頭黑、耳羽白色醒目、尾羽藍灰；叫聲多變響亮。"},
+{id:"taiwan-yuhina",name:"冠羽畫眉",emoji:"🐥",season:"留鳥",habitat:"中高海拔森林",rarity:"特有種",tip:"頭頂褐色冠羽豎起如龐克頭；常成群在樹冠活動。"},
+{id:"yellow-tit",name:"黃山雀",emoji:"🐤",season:"留鳥",habitat:"中高海拔森林",rarity:"特有種",tip:"黃腹、黑頭白頰、頭頂小冠羽；台灣山雀中羽色最鮮豔。"},
+{id:"crested-serpent-eagle",name:"大冠鷲",emoji:"🦅",season:"留鳥",habitat:"低中海拔森林上空",rarity:"常見",tip:"寬翼盤旋、翼下白帶明顯；叫聲悠長「忽、忽、忽——」。"},
+{id:"grey-faced-buzzard",name:"灰面鵟鷹",emoji:"🦅",season:"過境鳥",habitat:"丘陵、林緣上空",rarity:"不常見",tip:"臉灰、喉部白底黑縱紋；春秋過境八卦山與墾丁成群。"},
+{id:"black-kite",name:"黑鳶",emoji:"🦅",season:"留鳥",habitat:"河口、港灣、水庫",rarity:"不常見",tip:"深褐色、尾羽分叉呈魚尾狀，飛行時常扭動尾羽調整方向。"},
+{id:"greater-painted-snipe",name:"彩鷸",emoji:"🦩",season:"留鳥",habitat:"草澤、水田、濕地",rarity:"不常見",tip:"雌鳥羽色比雄鳥鮮豔（性別逆轉）；嘴長微下彎、眼周白斑。"},
+{id:"pheasant-tailed-jacana",name:"水雉",emoji:"🦢",season:"留鳥",habitat:"菱角田、浮葉植物水塘",rarity:"稀有",tip:"繁殖羽白身黑翅、長尾如雉；腳趾細長能在浮葉上行走。"},
+{id:"black-winged-stilt",name:"高蹺鴴",emoji:"🦩",season:"冬候鳥",habitat:"鹽田、魚塭、濕地",rarity:"常見",tip:"黑白分明、粉紅色超長腳如踩高蹺；細長黑嘴。"},
+{id:"pied-avocet",name:"反嘴鴴",emoji:"🦢",season:"冬候鳥",habitat:"鹽田、潟湖淺水",rarity:"不常見",tip:"嘴細長上翹如反弓，覓食時左右掃水；黑白羽色對比強。"},
+{id:"grey-heron",name:"蒼鷺",emoji:"🦩",season:"冬候鳥",habitat:"河口、魚塭、濕地",rarity:"常見",tip:"體型高大灰色、頸部黑縱紋；飛行時頸部縮成 S 形。"},
+{id:"little-egret",name:"小白鷺",emoji:"🕊️",season:"留鳥",habitat:"溪流、魚塭、潮間帶",rarity:"常見",tip:"全身雪白、黑嘴黑腳、腳趾黃色如穿黃襪。"},
+{id:"black-crowned-night-heron",name:"夜鷺",emoji:"🦉",season:"留鳥",habitat:"河岸、公園池塘",rarity:"常見",tip:"頭背深藍黑、腹白、紅眼；黃昏開始活動，叫聲「呱」。"},
+{id:"common-kingfisher",name:"翠鳥",emoji:"🐦",season:"留鳥",habitat:"溪流、池塘邊",rarity:"常見",tip:"背部寶石藍綠、腹橙紅、嘴如匕首；常定點俯衝入水捕魚。"},
+{id:"brown-shrike",name:"紅尾伯勞",emoji:"🐦",season:"冬候鳥",habitat:"農田、草原、灌叢",rarity:"常見",tip:"黑眼罩、背褐、尾紅棕；喜歡站在突出枝頭俯瞰獵物。"},
+{id:"daurian-redstart",name:"黃尾鴝",emoji:"🐤",season:"冬候鳥",habitat:"公園、農田、林緣",rarity:"常見",tip:"雄鳥頭灰、胸腹橙黃、翼上白斑；尾羽不停抖動。"},
+{id:"blue-rock-thrush",name:"藍磯鶇",emoji:"🐦",season:"留鳥",habitat:"海岸岩礁、屋頂、崖壁",rarity:"常見",tip:"雄鳥藍灰色、腹栗紅；常站在屋頂或礁石上鳴唱。"},
+{id:"light-vented-bulbul",name:"白頭翁",emoji:"🐦",season:"留鳥",habitat:"公園、農田、都市綠地",rarity:"常見",tip:"頭頂後方白色如白髮、臉頰白斑；都市最常見的鳥之一。"},
+{id:"japanese-white-eye",name:"綠繡眼",emoji:"🐥",season:"留鳥",habitat:"公園、果園、森林",rarity:"常見",tip:"橄欖綠小鳥、眼周一圈白色眼圈；常成群在花間吸蜜。"},
+{id:"eurasian-tree-sparrow",name:"麻雀",emoji:"🐤",season:"留鳥",habitat:"都市、農田、屋簷",rarity:"常見",tip:"褐色頭頂、臉頰黑斑；與人最親近的鳥，數量眾多。"},
+{id:"barn-swallow",name:"家燕",emoji:"🕊️",season:"夏候鳥",habitat:"農田、河川、屋簷下",rarity:"常見",tip:"背藍黑、喉紅、尾羽深分叉如剪刀；屋簷下築泥巢。"},
+{id:"pacific-swift",name:"小雨燕",emoji:"🕊️",season:"留鳥",habitat:"都市上空、崖壁",rarity:"常見",tip:"全身深褐、腰白、翅膀鐮刀狀；幾乎整天在空中飛翔。"},
+{id:"spotted-dove",name:"珠頸斑鳩",emoji:"🕊️",season:"留鳥",habitat:"公園、農田、都市",rarity:"常見",tip:"頸側黑底白點如珍珠項鍊；叫聲低沉「咕咕——咕」。"}
+];
+var STORAGE_KEY="birding-map-checklist-v1";
+var state={season:"全部",region:"全部",query:"",collectFilter:"all",selectedId:null,collected:loadCollected()};
+function loadCollected(){try{var raw=localStorage.getItem(STORAGE_KEY);var arr=raw?JSON.parse(raw):[];return Array.isArray(arr)?arr.filter(function(id){return SPECIES.some(function(s){return s.id===id;});}):[];}catch(e){return[];}}
+function saveCollected(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state.collected));}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function $(id){return document.getElementById(id);}
+function speciesByName(name){return SPECIES.filter(function(s){return s.name===name;})[0]||null;}
+function dailyBird(dateStr){
+  var d=dateStr?new Date(dateStr+"T00:00:00Z"):new Date();
+  var day=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);
+  var idx=((day%SPECIES.length)+SPECIES.length)%SPECIES.length;
+  return SPECIES[idx];
+}
+function renderDaily(){
+  var b=dailyBird();var now=new Date();
+  $("dailyCard").innerHTML='<div class="big" aria-hidden="true">'+b.emoji+'</div><div><h2>🌅 每日一鳥・'+(now.getMonth()+1)+' 月 '+now.getDate()+' 日</h2>'+
+  '<div class="name">'+esc(b.name)+'</div><p><b>辨識要點：</b>'+esc(b.tip)+'</p>'+
+  '<div class="tags"><span class="tag">'+esc(b.season)+'</span><span class="tag">'+esc(b.habitat)+'</span><span class="tag">'+esc(b.rarity)+'</span></div></div>';
+}
+function filterHotspots(){
+  var q=state.query.trim().toLowerCase();
+  return HOTSPOTS.filter(function(h){
+    if(state.region!=="全部"&&h.region!==state.region)return false;
+    if(state.season!=="全部"){
+      if(state.season==="全年"){if(h.seasons.indexOf("全年")<0)return false;}
+      else if(h.seasons.indexOf(state.season)<0&&h.seasons.indexOf("全年")<0)return false;
+    }
+    if(q){var hay=(h.name+" "+h.habitat+" "+h.region+" "+h.species.join(" ")).toLowerCase();if(hay.indexOf(q)<0)return false;}
+    return true;
+  });
+}
+function renderHotspots(){
+  var list=filterHotspots();
+  $("hotspotCount").textContent="顯示 "+list.length+" / "+HOTSPOTS.length+" 個熱點";
+  $("hotspotList").innerHTML=list.length?list.map(function(h){
+    return '<button type="button" class="card hotspot'+(state.selectedId===h.id?" selected":"")+'" data-hotspot="'+h.id+'">'+
+    '<h3>📍 '+esc(h.name)+'</h3><div class="meta">'+esc(h.region)+'部・'+esc(h.habitat)+'</div>'+
+    '<p>'+esc(h.desc)+'</p><div class="tags">'+h.seasons.map(function(s){return '<span class="tag">'+esc(s)+'</span>';}).join("")+'</div></button>';
+  }).join(""):'<div class="card empty">🔭 找不到符合條件的熱點，換個季節、地區或關鍵字試試。</div>';
+  Array.prototype.forEach.call(document.querySelectorAll("[data-hotspot]"),function(el){
+    el.addEventListener("click",function(){selectHotspot(el.getAttribute("data-hotspot"),true);});
+  });
+  updateMarkers(list);
+}
+function selectHotspot(id,scroll){
+  var h=HOTSPOTS.filter(function(x){return x.id===id;})[0];if(!h)return null;
+  state.selectedId=id;
+  $("detail").innerHTML='<h3>📍 '+esc(h.name)+'</h3>'+
+  '<div class="meta">'+esc(h.region)+'部・約略座標 '+h.lat.toFixed(2)+', '+h.lng.toFixed(2)+'・'+esc(h.habitat)+'</div>'+
+  '<p>'+esc(h.desc)+'</p>'+
+  '<div class="tags">'+h.seasons.map(function(s){return '<span class="tag amber">🗓️ '+esc(s)+'</span>';}).join("")+'</div>'+
+  '<p><b>🎯 目標鳥種</b>（點鳥名跳到鳥卡）：</p><div class="tags">'+
+  h.species.map(function(n){var s=speciesByName(n);return '<button type="button" class="chip" data-species-chip="'+esc(n)+'">'+(s?s.emoji+" ":"")+esc(n)+'</button>';}).join("")+'</div>'+
+  '<p><b>🧭 交通／造訪提示：</b>'+esc(h.tip)+'</p>';
+  Array.prototype.forEach.call(document.querySelectorAll("[data-species-chip]"),function(el){
+    el.addEventListener("click",function(){jumpToSpecies(el.getAttribute("data-species-chip"));});
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-hotspot]"),function(el){
+    el.classList.toggle("selected",el.getAttribute("data-hotspot")===id);
+  });
+  if(scroll){try{$("detail").scrollIntoView({behavior:"smooth",block:"nearest"});}catch(e){}}
+  return h;
+}
+function jumpToSpecies(name){
+  var s=speciesByName(name);if(!s)return null;
+  if(state.collectFilter!=="all"){state.collectFilter="all";syncCollectButtons();renderSpecies();}
+  var el=document.querySelector('[data-species-card="'+s.id+'"]');
+  if(el){el.classList.add("highlight");try{el.scrollIntoView({behavior:"smooth",block:"center"});}catch(e){}
+    setTimeout(function(){el.classList.remove("highlight");},2500);}
+  return s;
+}
+function isCollected(id){return state.collected.indexOf(id)>=0;}
+function toggleCollected(id){
+  if(!SPECIES.some(function(s){return s.id===id;}))return false;
+  if(isCollected(id))state.collected=state.collected.filter(function(x){return x!==id;});
+  else state.collected.push(id);
+  saveCollected();renderSpecies();return isCollected(id);
+}
+function resetChecklist(skipConfirm){
+  if(!skipConfirm){var ok=false;try{ok=window.confirm("確定要重置鳥種清單嗎？已收集的紀錄將全部清除。");}catch(e){ok=false;}if(!ok)return false;}
+  state.collected=[];saveCollected();renderSpecies();return true;
+}
+function visibleSpecies(){
+  return SPECIES.filter(function(s){
+    if(state.collectFilter==="collected")return isCollected(s.id);
+    if(state.collectFilter==="uncollected")return !isCollected(s.id);
+    return true;
+  });
+}
+function renderSpecies(){
+  var list=visibleSpecies();var n=state.collected.length;
+  $("speciesCount").textContent="顯示 "+list.length+" / "+SPECIES.length+" 種";
+  $("progressText").textContent=n+" / "+SPECIES.length;
+  $("progressBar").style.width=(SPECIES.length?Math.round(n/SPECIES.length*100):0)+"%";
+  $("statCollected").textContent=n;
+  $("progressHint").textContent=n===SPECIES.length?"🎉 全部收集完成，你是鳥類大師！":("見過哪一種，就在鳥卡上按下「加入清單」。進度會存在這台裝置的瀏覽器裡。還差 "+(SPECIES.length-n)+" 種。");
+  $("speciesGrid").innerHTML=list.length?list.map(function(s){
+    var got=isCollected(s.id);
+    return '<article class="card sp'+(got?" collected":"")+'" data-species-card="'+s.id+'">'+
+    '<div class="emoji" aria-hidden="true">'+s.emoji+'</div><h3>'+esc(s.name)+(got?" ✅":"")+'</h3>'+
+    '<div class="tags"><span class="tag">'+esc(s.season)+'</span><span class="tag'+((s.rarity==="稀有"||s.rarity==="特有種")?" rare":"")+'">'+esc(s.rarity)+'</span></div>'+
+    '<p class="meta">棲地：'+esc(s.habitat)+'</p><p><b>辨識要點：</b>'+esc(s.tip)+'</p>'+
+    '<button type="button" class="collect" data-collect="'+s.id+'" aria-pressed="'+got+'">'+(got?"✅ 已收集（點按移除）":"➕ 加入我的清單")+'</button></article>';
+  }).join(""):'<div class="card empty">'+(state.collectFilter==="collected"?"🪹 還沒有收集任何鳥種，去鳥卡上按下「加入清單」吧。":"🎉 沒有未收集的鳥種了！")+'</div>';
+  Array.prototype.forEach.call(document.querySelectorAll("[data-collect]"),function(el){
+    el.addEventListener("click",function(){toggleCollected(el.getAttribute("data-collect"));});
+  });
+}
+function syncCollectButtons(){
+  Array.prototype.forEach.call(document.querySelectorAll("[data-collect-filter]"),function(el){
+    el.setAttribute("aria-pressed",el.getAttribute("data-collect-filter")===state.collectFilter?"true":"false");
+  });
+}
+var map=null,markerLayer=null;
+function initMap(){
+  var el=$("map");
+  if(typeof L==="undefined"){el.textContent="🗺️ 地圖載入失敗（Leaflet CDN 無法連線），下方熱點清單仍可正常使用。";return false;}
+  try{
+    el.textContent="";el.style.display="block";el.style.padding="0";
+    map=L.map("map").setView([23.7,120.9],7);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+    markerLayer=L.layerGroup().addTo(map);
+    updateMarkers(filterHotspots());
+    return true;
+  }catch(e){el.textContent="🗺️ 地圖載入失敗，下方熱點清單仍可正常使用。";map=null;return false;}
+}
+function updateMarkers(list){
+  if(!map||!markerLayer||typeof L==="undefined")return;
+  markerLayer.clearLayers();
+  list.forEach(function(h){
+    var icon=L.divIcon({className:"",html:'<div class="pin">🐦</div>',iconSize:[34,34],iconAnchor:[17,17]});
+    L.marker([h.lat,h.lng],{icon:icon,title:h.name}).addTo(markerLayer)
+      .bindPopup("<b>"+esc(h.name)+"</b><br>"+esc(h.habitat))
+      .on("click",function(){selectHotspot(h.id,true);});
+  });
+}
+$("searchInput").addEventListener("input",function(e){state.query=e.target.value;renderHotspots();});
+$("seasonFilter").addEventListener("change",function(e){state.season=e.target.value;renderHotspots();});
+$("regionFilter").addEventListener("change",function(e){state.region=e.target.value;renderHotspots();});
+Array.prototype.forEach.call(document.querySelectorAll("[data-collect-filter]"),function(el){
+  el.addEventListener("click",function(){state.collectFilter=el.getAttribute("data-collect-filter");syncCollectButtons();renderSpecies();});
+});
+$("resetBtn").addEventListener("click",function(){resetChecklist(false);});
+$("statHotspots").textContent=HOTSPOTS.length;
+$("statSpecies").textContent=SPECIES.length;
+renderDaily();renderHotspots();renderSpecies();initMap();
+window.__app={hotspots:HOTSPOTS,species:SPECIES,state:state,filterHotspots:filterHotspots,
+  selectHotspot:selectHotspot,jumpToSpecies:jumpToSpecies,toggleCollected:toggleCollected,
+  resetChecklist:resetChecklist,dailyBird:dailyBird,renderHotspots:renderHotspots,renderSpecies:renderSpecies,
+  visibleSpecies:visibleSpecies,isCollected:isCollected,storageKey:STORAGE_KEY};
+})();
+</script>
+</body>
+</html>
